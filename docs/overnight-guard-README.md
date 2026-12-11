@@ -27,7 +27,8 @@ overnight-park skill: TaskStop all subagents -> announce ->
   (trigger rules + explicit-model routing), plain parallel Agent calls, no
   Workflow tool
 stall-watcher.sh (LaunchAgent, 5 min): loops all armed sessions independently,
-  each: quiet 25 min + not parked ->
+  each: quiet 25 min (no real user/assistant turn; v4) + not parked ->
+    armed > 24 h ago (v4) -> disarm it, one ⌛ text, no alert, no revive
     lead pid dead (v3) -> clear stale park-state, snooze guard 15 min,
       `claude -p --resume <sid>` with reconcile-ledger prompt, alert 🩹
       (ONE revive per armed run; flag cleared only by disarm)
@@ -106,6 +107,19 @@ quality -- subagents don't inherit that tier).
   stale park-state cleared, snooze written, second pass alert-only) and
   arm/disarm round-tripped live; first real crash is the live validation —
   check `revive-<sid>.log` that morning.
+- v4 (2026-12-11) stall-watcher false alarms fixed. A run that turned into
+  an interactive Remote Control session was never disarmed; once idle, it
+  texted a stall alert roughly every hour all night. Cause: activity was the
+  transcript's mtime, and an idle session keeps appending untimestamped
+  bookkeeping lines (title, mode, bridge state) plus idle compactions, each
+  of which cleared the alert flag. Now (1) activity = timestamp of the last
+  real user/assistant turn (compaction summaries excluded), read from the
+  transcript tail with jq; (2) a quiet session armed more than 24 h ago is
+  disarmed with one ⌛ text instead of alerting or reviving (a run that is
+  still working is never expired). `STALL_WATCHER_CLAUDE_DIR` is a new test
+  seam. Scenario-tested against a fake `~/.claude` (21 checks: active, idle
+  with bookkeeping, compaction-only, re-incident, expiry, old-but-active,
+  revive once, park, no transcript, half-written line, seam).
 
 ## Verified 2026-07-14
 
